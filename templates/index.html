@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sopa de Letras</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+
+    <style>
+
+        body{
+            background:#f4f6f9;
+        }
+
+        .tablero{
+            border-collapse:collapse;
+            margin:auto;
+        }
+
+        .tablero td{
+
+            width:40px;
+            height:40px;
+
+            border:1px solid #ccc;
+
+            text-align:center;
+
+            font-weight:bold;
+
+            cursor:pointer;
+
+            user-select:none;
+
+            background:white;
+        }
+
+        .seleccion{
+            background:#ffc107 !important;
+        }
+
+        .encontrada{
+            background:#198754 !important;
+            color:white;
+        }
+
+        .resuelta{
+            background:#dc3545 !important;
+            color:white;
+        }
+
+        .cronometro{
+            font-size:28px;
+            font-weight:bold;
+            color:#198754;
+        }
+
+        .encontrada-texto{
+            text-decoration:line-through;
+            color:green;
+            font-weight:bold;
+        }
+
+    </style>
+
+</head>
+
+<body>
+<div class="container mt-4">
+    <div class="card shadow">
+        <div class="card-header bg-primary text-white text-center">
+            <h2>Sopa de Letras</h2>
+        </div>
+
+        <div class="card-body">
+            <div class="text-center mb-4">
+                <div class="cronometro">
+                    Tiempo:
+                    <span id="tiempo">00:00</span>
+                </div>
+
+                <div class="mt-2 fw-bold">
+                    Encontradas:
+                    <span id="contador">0</span> /
+                    {{ palabras|length }}
+                </div>
+
+            </div>
+
+            <div class="row">
+                <div class="col-md-3">
+                    <h4>Palabras</h4>
+                    <ul id="listaPalabras">
+                        {% for palabra in palabras %}
+
+                        <li id="palabra-{{ palabra }}">
+                            {{ palabra }}
+                        </li>
+
+                        {% endfor %}
+
+                    </ul>
+
+                    <button
+                        class="btn btn-danger mt-3"
+                        onclick="resolver()">
+
+                        Resolver
+
+                    </button>
+
+                    <button
+                        class="btn btn-success mt-3"
+                        onclick="location.reload()">
+
+                        Nuevo Juego
+
+                    </button>
+
+                    <div
+                        id="victoria"
+                        class="alert alert-success mt-4"
+                        style="display:none;">
+
+                        <h4>🎉 ¡Felicitaciones!</h4>
+
+                        <p>
+                            Encontraste todas las palabras.
+                        </p>
+
+                        <p>
+                            Tiempo empleado:
+                            <strong id="tiempoFinal"></strong>
+                        </p>
+
+                    </div>
+
+                </div>
+
+                <div class="col-md-9">
+
+                    <table class="tablero">
+
+                        {% for fila_idx in range(tablero|length) %}
+
+                        <tr>
+
+                            {% for col_idx in range(tablero[fila_idx]|length) %}
+
+                            <td
+                                data-fila="{{ fila_idx }}"
+                                data-col="{{ col_idx }}">
+
+                                {{ tablero[fila_idx][col_idx] }}
+
+                            </td>
+
+                            {% endfor %}
+
+                        </tr>
+
+                        {% endfor %}
+
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+
+const posiciones = {{ posiciones|tojson }};
+const palabras = {{ palabras|tojson }};
+
+let inicio = null;
+
+let encontradas = [];
+
+document
+.querySelectorAll("td")
+.forEach(celda => {
+
+    celda.addEventListener(
+        "click",
+        seleccionar
+    );
+
+});
+
+function seleccionar(){
+
+    if(inicio == null){
+        inicio = this;
+        this.classList.add(
+            "seleccion"
+        );
+
+        return;
+    }
+
+    const fila1 =
+    parseInt(
+        inicio.dataset.fila
+    );
+
+    const col1 =
+    parseInt(
+        inicio.dataset.col
+    );
+
+    const fila2 =
+    parseInt(
+        this.dataset.fila
+    );
+
+    const col2 =
+    parseInt(
+        this.dataset.col
+    );
+
+    verificar(
+        fila1,
+        col1,
+        fila2,
+        col2
+    );
+
+    document
+    .querySelectorAll(".seleccion")
+    .forEach(c => {
+
+        c.classList.remove(
+            "seleccion"
+        );
+
+    });
+
+    inicio = null;
+}
+
+function verificar(
+    fila1,
+    col1,
+    fila2,
+    col2
+){
+
+    for(let palabra in posiciones){
+
+        let coords =
+        posiciones[palabra];
+
+        let inicioReal =
+        coords[0];
+
+        let finReal =
+        coords[coords.length - 1];
+
+        if(
+
+            inicioReal[0] == fila1 &&
+            inicioReal[1] == col1 &&
+
+            finReal[0] == fila2 &&
+            finReal[1] == col2
+
+        ){
+
+            pintarPalabra(
+                coords
+            );
+
+            marcarPalabra(
+                palabra
+            );
+
+            return;
+        }
+
+        if(
+
+            inicioReal[0] == fila2 &&
+            inicioReal[1] == col2 &&
+
+            finReal[0] == fila1 &&
+            finReal[1] == col1
+
+        ){
+
+            pintarPalabra(
+                coords
+            );
+
+            marcarPalabra(
+                palabra
+            );
+
+            return;
+        }
+
+    }
+
+}
+
+function pintarPalabra(coords){
+
+    coords.forEach(pos => {
+
+        document
+        .querySelector(
+            `[data-fila="${pos[0]}"][data-col="${pos[1]}"]`
+        )
+        .classList.add(
+            "encontrada"
+        );
+
+    });
+
+}
+
+function marcarPalabra(
+    palabra
+){
+
+    if(
+        encontradas.includes(
+            palabra
+        )
+    ){
+        return;
+    }
+
+    encontradas.push(
+        palabra
+    );
+
+    document
+    .getElementById(
+        "palabra-" + palabra
+    )
+    .classList.add(
+        "encontrada-texto"
+    );
+
+    document
+    .getElementById(
+        "contador"
+    )
+    .innerHTML =
+    encontradas.length;
+
+    if(
+        encontradas.length ==
+        palabras.length
+    ){
+
+        clearInterval(
+            cronometro
+        );
+
+        document
+        .getElementById(
+            "tiempoFinal"
+        )
+        .innerHTML =
+        document
+        .getElementById(
+            "tiempo"
+        )
+        .innerHTML;
+
+        document
+        .getElementById(
+            "victoria"
+        )
+        .style.display =
+        "block";
+
+    }
+
+}
+
+function resolver(){
+
+    for(
+        let palabra
+        in posiciones
+    ){
+
+        posiciones[
+            palabra
+        ].forEach(pos => {
+
+            document
+            .querySelector(
+                `[data-fila="${pos[0]}"][data-col="${pos[1]}"]`
+            )
+            .classList.add(
+                "resuelta"
+            );
+
+        });
+
+    }
+
+}
+
+let segundos = 0;
+
+const cronometro =
+setInterval(() => {
+
+    segundos++;
+
+    let min =
+    Math.floor(
+        segundos / 60
+    );
+
+    let seg =
+    segundos % 60;
+
+    document
+    .getElementById(
+        "tiempo"
+    )
+    .innerHTML =
+
+    String(min)
+    .padStart(2,"0")
+
+    +
+
+    ":"
+
+    +
+
+    String(seg)
+    .padStart(2,"0");
+
+},1000);
+
+</script>
+
+<hr>
+
+<p class="text-center text-muted">
+  
+    Programación Distribuida<br>
+    Proyecto Final - Sopa de Letras
+</p>
+
+</body>
+</html>
